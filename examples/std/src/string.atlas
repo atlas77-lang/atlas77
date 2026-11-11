@@ -1,0 +1,46 @@
+//! Owned UTF-8 text. `str` is the borrowed view (SPECIFICATIONS.md §4.3); a string gives one
+//! with `as_str`. It has no `destroy`: destroying it destroys its `bytes` field (§11.6.2).
+
+public struct string {
+    bytes: std::vector<uint8> = {};
+
+  public:
+    //! `let name: std::string = { "player" };` calls this (§5.8).
+    fun new(text: str) -> std::string {
+        let result: std::string = {};
+        result.push_str(text);
+        return result;
+    }
+
+    fun len(&this) -> uintsz {
+        return this.bytes.len();
+    }
+
+    fun push_str(&mut this, text: str) {
+        let index: uintsz = 0;
+        while index < text.len() {
+            this.bytes.push(text[index]);
+            index += 1;
+        }
+    }
+
+    fun as_str(&this) -> str {
+        return str::from_utf8_unchecked(this.bytes.as_slice());
+    }
+
+    fun copy(&this) -> std::string {
+        return { .bytes = this.bytes.copy() };
+    }
+
+    operator equal(&this, other: &std::string) -> bool {
+        return this.as_str() == other.as_str();
+    }
+
+    fun format(&this, out: &mut core::formatter) {
+        out.write(this.as_str());
+    }
+
+    fun hash(&this, state: &mut core::hasher) {
+        state.write(this.bytes.as_slice());
+    }
+}

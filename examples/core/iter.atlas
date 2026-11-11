@@ -1,0 +1,127 @@
+//! Iteration (SPECIFICATIONS.md §12): the concepts `for` uses, counted ranges, the slice
+//! iterator, and adapters as free functions.
+
+// ---------------------------------------------------------------- the concepts (§12.1)
+
+//! The item type is a concept parameter, read from `next`'s signature (§9.3.1), so an iterator
+//! states it once: `I: core::iterator<char>` is an iterator of `char`.
+#[lang("iterator")]
+public concept iterator<T> {
+    fun next(&mut this) -> core::optional<T>;
+}
+
+//! `iterable` also requires the alias `iterator` (§9.3.2), so that generic code can store a
+//! collection's iterator: see `peekable` below.
+#[lang("iterable")]
+public concept iterable<T> {
+    type iterator = _: core::iterator<T>;
+    fun iter(&this) -> This::iterator;
+}
+
+public concept mutable_iterable<T> {
+    fun iter_mut(&mut this) -> _: core::iterator<T>;
+}
+
+#[lang("consuming_iterable")]
+public concept consuming_iterable<T> {
+    fun into_iter(this) -> _: core::iterator<T>;
+}
+
+// ---------------------------------------------------------------- counted loops (§12.4)
+
+//! `for i in core::range::new(0, n)`. There is no `..` syntax in the core.
+#[lang("range")]
+public struct range<T> {
+  public:
+    start: T;
+    end: T;
+
+    fun new(start: T, end: T) -> core::range<T> {
+        return { .start = start, .end = end };
+    }
+
+    //! Checked per instantiation (§9.6). `this.start += 1` takes `1` at `T`'s type, so on
+    //! `range<float32>` the integer literal is an error (§5.2, rule 3): `range` serves integer
+    //! types only (§12.4).
+    fun next(&mut this) -> core::optional<T> {
+        if this.start >= this.end { return .none; }
+        let current = this.start;
+        this.start += 1;                 // never passes `end`, so it cannot overflow
+        return .some(current);
+    }
+}
+
+// ---------------------------------------------------------------- slices (§12.5)
+
+public struct slice_iterator<T> {
+    items: [T];
+    position: uintsz = 0;
+
+  public:
+    fun new(items: [T]) -> core::slice_iterator<T> {
+        return { .items = items };
+    }
+
+    //! Yields references: iterating a slice borrows its elements.
+    fun next(&mut this) -> core::optional<&T> {
+        if this.position >= this.items.len() { return .none; }
+        let index = this.position;
+        this.position += 1;
+        return .some(this.items[index]);            // the element place binds to the `&T` payload
+    }
+}
+
+// ---------------------------------------------------------------- adapters (§12.5, rule 3)
+
+//! Concepts have no default members, so adapters are free functions, not methods on every
+//! iterator: `core::iter::map(v.iter(), f)` rather than `v.iter().map(f)`.
+namespace iter {
+    public struct mapped<I, F, U> {
+        source: I;
+        transform: F;
+
+      public:
+        fun next(&mut this) -> core::optional<U> {
+            return match this.source.next() {
+                .some(item) => .some((this.transform)(item));   // a callable field: parentheses (§5.9)
+                .none => .none;
+            };
+        }
+    }
+
+    //! `T` is read from `I`'s `next`, `U` from the closure's signature. The closure's parameter
+    //! types must be written: closures with omitted types are typed before constraints are
+    //! read (§8.7.3, steps 5 and 6), so `T` is not known yet when the closure needs it.
+    public fun map<I: core::iterator<T>, T, U, F: core::mutable_callable<fun(T) -> U>>(
+        source: I, transform: F) -> core::iter::mapped<I, F, U>
+    {
+        return { .source = source, .transform = transform };
+    }
+
+    public fun for_each<I: core::iterator<T>, T, F: core::mutable_callable<fun(T)>>(source: I, action: F) {
+        for item in source { action(item); }        // `source` is a by-value parameter: a mutable place
+    }
+
+    public fun count<I: core::iterator<_>>(source: I) -> uintsz {
+        let total: uintsz = 0;
+        while source.next() is .some(_) { total += 1; }
+        return total;
+    }
+
+    //! Stores a collection's iterator: `C::iterator` names the type `c.iter()` returns, through
+    //! the type requirement of `core::iterable` (§9.3.2).
+    public struct peekable<C: core::iterable<T>, T> {
+        source: C::iterator;
+        peeked: core::optional<T> = .none;
+
+      public:
+        fun new(collection: &C) -> core::iter::peekable<C, T> {
+            return { .source = collection.iter() };
+        }
+
+        fun peek(&mut this) -> &core::optional<T> {
+            if this.peeked.is_none() { this.peeked = this.source.next(); }
+            return this.peeked;
+        }
+    }
+}

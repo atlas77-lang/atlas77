@@ -1,0 +1,28 @@
+//! An owned value on the heap. Moving a `box` moves the pointer; destroying it destroys the
+//! value, then frees the memory (SPECIFICATIONS.md §11.6).
+
+public struct box<T> {
+    pointer: *mut T;
+
+  public:
+    fun new(value: T) -> std::box<T> {
+        let pointer = std::memory::allocate<T>(1);
+        core::construct_at(pointer, value);             // `value` moves in, unless it is copied
+        return { .pointer = pointer };
+    }
+
+    //! `*b` and `b->member` reach the value (§8.9). The place `*this.pointer` binds to the
+    //! returned reference.
+    operator deref(&this) -> &T {
+        return *this.pointer;
+    }
+
+    operator deref_mut(&mut this) -> &mut T {
+        return *this.pointer;
+    }
+
+    fun destroy(&mut this) {
+        core::destroy_at(this.pointer);
+        std::memory::release(this.pointer);
+    }
+}

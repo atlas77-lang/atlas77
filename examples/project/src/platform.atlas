@@ -1,0 +1,31 @@
+//! Code chosen per target and per build with `#[cfg]` (SPECIFICATIONS.md §2.6). Inactive
+//! declarations are parsed but not checked, so only one `platform_name` exists in any build.
+
+#[cfg(windows)]
+fun platform_name() -> str {
+    return "Windows";
+}
+
+#[cfg(linux)]
+fun platform_name() -> str {
+    return "Linux";
+}
+
+#[cfg(not(any(windows, linux)))]
+fun platform_name() -> str {
+    return "another system";
+}
+
+#[cfg(debug)]
+fun build_kind() -> str {
+    return "debug";
+}
+
+#[cfg(release)]
+fun build_kind() -> str {
+    return "release";
+}
+
+public fun print_platform() {
+    std::print("running on {}, {} build\n", [{arena::platform_name()}, {arena::build_kind()}]);
+}

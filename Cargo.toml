@@ -10,7 +10,6 @@ keywords = ["programming", "language", "compiler", "atlas77"]
 categories = ["compilers"]
 homepage = "https://atlas77-lang.github.io/atlas77-docs/"
 readme = "README.md"
-build = "build.rs"
 
 [profile.release]
 opt-level = 3
@@ -32,31 +31,14 @@ name = "atlas77"
 path = "src/main.rs"
 
 [dependencies]
-libc = "^0.2.186"
-# For the CLI
-clap = { version = "4.6.1", features = ["derive"] }
-bumpalo = "3.20.2"
-# For pretty printing of errors
-miette = { version = "7.6.0", features = ["fancy", "serde"] }
-thiserror = "2.0.18"
-# For the Lexer
-logos = "0.16.1"
+# The command line. The only other dependency allowed is `toml`, for manifests (M2).
+clap = { version = "4.6", features = ["derive"] }
 
-# For documentation
-pulldown-cmark = { version = "0.13.3", optional = true } # markdown parsing(optional)
-serde = { version = "1.0", features = [
-    "derive",
-], optional = true } # for serializing the table of contents
-serde_json = { version = "1.0", optional = true } # for serializing the table of contents
-target-lexicon = "0.13.5"
-toml = "1.1.2"
-lang-c = "0.15.1"
+# CODING_GUIDELINES.md §9. Warnings are errors in CI (`cargo clippy --all-targets -- -D warnings`),
+# not through `#![deny(warnings)]`, so a new Rust release adding a lint never breaks a local build.
+[lints.rust]
+unsafe_code = "deny"
 
-[features]
-default = ["embedded-tinycc", "serde", "serde_json", "docs"]
-docs = ["pulldown-cmark", "serde", "serde_json"]
-embedded-tinycc = []
-
-[build-dependencies]
-walkdir = "^2"
-cc = "1.2.61"
+[lints.clippy]
+unwrap_used = "deny"
+too_many_lines = "warn"

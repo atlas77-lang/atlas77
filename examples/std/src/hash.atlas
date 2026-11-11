@@ -1,0 +1,32 @@
+//! The hash function behind `core::hasher` (SPECIFICATIONS.md §16.3, rule 5): 64-bit FNV-1a.
+//! Hash maps and sets are not in the core library yet.
+
+public struct fnv1a {
+    state: uint64 = 14695981039346656037u;
+
+  public:
+    //! A hasher writing into this state. It holds this state's address, so it must not
+    //! outlive it.
+    fun hasher(&mut this) -> core::hasher {
+        return core::hasher::new(&this as *mut uint8, std::fnv1a::write);
+    }
+
+    fun finish(&this) -> uint64 {
+        return this.state;
+    }
+
+  private:
+    fun write(state: *mut uint8, bytes: [uint8]) {
+        let fnv = state as *mut std::fnv1a;
+        for byte in bytes {
+            fnv->state = (fnv->state ^ (byte as uint64)).wrapping_mul(1099511628211u);
+        }
+    }
+}
+
+public fun hash<T: core::hashable>(value: &T) -> uint64 {
+    let fnv: std::fnv1a = {};
+    let hasher = fnv.hasher();
+    value.hash(hasher);
+    return fnv.finish();
+}

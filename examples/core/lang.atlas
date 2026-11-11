@@ -1,0 +1,108 @@
+//! Part of `core`, as the compiler would embed it (SPECIFICATIONS.md §16).
+//! `core` is not a project: it ships inside the compiler and is in scope in every library.
+//!
+//! This file holds what the compiler itself refers to: the computed properties, the panic
+//! path, and the raw-memory intrinsics.
+
+// ---------------------------------------------------------------- computed properties (§11.3)
+
+//! Declared without a body and bound to a lang item: the compiler computes them, and nothing
+//! else can establish them (§3.7, rule 6). Constraints and `const_assert` can name them.
+#[lang("trivially_copyable")]
+public concept trivially_copyable;
+
+#[lang("trivially_destructible")]
+public concept trivially_destructible;
+
+#[lang("holds_no_references")]
+public concept holds_no_references;
+
+//! The three ways to call a closure (§10.4). The argument is a function type:
+//! `core::callable<fun(int32) -> bool>`. The stronger implies the weaker.
+#[lang("callable")]
+public concept callable<F>;
+
+#[lang("mutable_callable")]
+public concept mutable_callable<F>;
+
+#[lang("consuming_callable")]
+public concept consuming_callable<F>;
+
+// ---------------------------------------------------------------- panics (§13)
+
+//! The function the compiler calls for a fault, and the one users call. Both report the
+//! location of their own call (§8.8): the runtime header writes
+//! `panic at FILE:LINE:COLUMN: MESSAGE` to standard error, then calls abort().
+#[lang("panic")]
+#[intrinsic]
+public fun panic(message: str) -> !;
+
+//! The formatted form formats into the 512-byte panic buffer through `core::format` (fmt.atlas).
+#[intrinsic]
+public fun panic(format: str, arguments: [core::format_argument]) -> !;
+
+#[intrinsic]
+public fun assert(condition: bool);
+
+#[intrinsic]
+public fun assert(condition: bool, message: str);
+
+// ---------------------------------------------------------------- layout and raw memory (§16.5)
+
+#[intrinsic]
+public fun size_of<T>() -> uintsz;
+
+#[intrinsic]
+public fun align_of<T>() -> uintsz;
+
+//! Moves `value` into raw memory without destroying what was there. Unchecked (§14.8).
+#[intrinsic]
+public fun construct_at<T>(p: *mut T, value: T);
+
+//! Destroys the value at `p`, without freeing its memory. Unchecked. The only way, with
+//! `delete`, to end a lifetime early: source code never calls `destroy` (§11.6.1).
+#[intrinsic]
+public fun destroy_at<T>(p: *mut T);
+
+namespace ptr {
+    #[intrinsic]
+    public fun read<T>(p: *T) -> T;
+
+    #[intrinsic]
+    public fun copy<T>(source: *T, destination: *mut T, count: uintsz);
+
+    #[intrinsic]
+    public fun copy_nonoverlapping<T>(source: *T, destination: *mut T, count: uintsz);
+}
+
+namespace slice {
+    #[intrinsic]
+    public fun from_raw_parts<T>(p: *T, length: uintsz) -> [T];
+
+    #[intrinsic]
+    public fun from_raw_parts_mut<T>(p: *mut T, length: uintsz) -> [mut T];
+}
+
+namespace mem {
+    #[intrinsic]
+    public fun forget<T>(value: T);
+
+    //! The `mem` functions that are not intrinsics are ordinary Atlas77 over the ones above.
+    public fun replace<T>(place: &mut T, value: T) -> T {
+        let old = core::ptr::read(&place);           // `&place`: the address of the object `place` designates
+        core::construct_at(&place, value);           // overwrite without destroying: `old` owns that value now
+        return old;
+    }
+
+    public fun swap<T>(a: &mut T, b: &mut T) {
+        let held = core::ptr::read(&a);
+        core::ptr::copy(&b, &a, 1);                  // `copy`, not `copy_nonoverlapping`: `a` and `b` may alias
+        core::construct_at(&b, held);
+    }
+
+    //! `{}` on a type parameter is checked when `take` is instantiated (§5.8, rule 10):
+    //! `take` on a type without `{}` is an error at that instantiation, not here.
+    public fun take<T>(place: &mut T) -> T {
+        return core::mem::replace(place, {});
+    }
+}

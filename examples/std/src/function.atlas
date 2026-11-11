@@ -1,0 +1,41 @@
+//! A stored callable of any type (SPECIFICATIONS.md §10.5): the closure moves to the heap,
+//! and two thunks instantiated for its type call and destroy it.
+
+public struct function<R, Args...> {
+    data: *mut uint8;
+    invoke: fun(*mut uint8, Args...) -> R;
+    release: fun(*mut uint8);
+
+  public:
+    //! The closure is stored beyond the call, so the parameter is `#[escapes]` (§11.8): passing
+    //! a closure that captures a local by reference is a warning at the call.
+    fun new<F: core::mutable_callable<fun(Args...) -> R>>(#[escapes] callable: F) -> std::function<R, Args...> {
+        let data = std::memory::allocate<F>(1);
+        core::construct_at(data, callable);
+        return {
+            .data = data as *mut uint8,
+            .invoke = This::invoke_as<F>,
+            .release = This::release_as<F>,
+        };
+    }
+
+    fun call(&mut this, arguments: Args...) -> R {
+        return (this.invoke)(this.data, arguments...);
+    }
+
+    fun destroy(&mut this) {
+        (this.release)(this.data);
+    }
+
+  private:
+    fun invoke_as<F: core::mutable_callable<fun(Args...) -> R>>(data: *mut uint8, arguments: Args...) -> R {
+        let callable: &mut F = data as *mut F as &mut F;
+        return callable(arguments...);
+    }
+
+    fun release_as<F>(data: *mut uint8) {
+        let typed = data as *mut F;
+        core::destroy_at(typed);
+        std::memory::release(typed);
+    }
+}

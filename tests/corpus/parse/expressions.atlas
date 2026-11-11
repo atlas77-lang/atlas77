@@ -1,0 +1,121 @@
+// Every expression form of Appendix A.5.
+
+fun literals() {
+    let a = 1_000_000;
+    let b = 0xFF;
+    let c = 0o17;
+    let d = 0b1010u;
+    let e = 42u;
+    let f = 6.674_30e-11;
+    let g = 1e9;
+    let h = 2.5E+3;
+    let i = 123f;
+    let j = 'a';
+    let k = '\n';
+    let l = '\u{1F600}';
+    let m = "text with \"quotes\", a tab\t and \\ a backslash";
+    let n = "two
+lines";
+    let o = true;
+    let p = false;
+    let q = null;
+    let r = ();
+}
+
+fun operators(a: int32, b: int32, x: bool, y: bool, p: *mut int32) {
+    let arithmetic = a + b * 2 - (a / b) % 3;
+    let bitwise = a & b | a ^ ~b;
+    let shifts = a << 2 >> 1;
+    let logical = x && !y || x;
+    let comparison = (a < b) == (b >= a);
+    let mixed = a < b && b <= a || a > b;
+    let unary = -a + *p + -(-a);
+    let address = &a;
+    let moved = move a;
+    let converted = a as int64 as float64;
+    let tested = lookup(a) is .some(value) && value > 0;
+    let parenthesized = (a & b) == 0;
+}
+
+fun postfix(items: std::vector<int32>, handler: game::handler, p: *mut geo::point) {
+    let call = compute(1, 2, 3,);
+    let method = items.len();
+    let chained = items.iter().count();
+    let field = handler.name;
+    let field_call = (handler.callback)(1);
+    let arrow = p->x;
+    let arrow_call = p->length();
+    let index = items[0];
+    let nested_index = grid[1][2];
+    let tried = config.section("net")?.port()?;
+    let turbofish = parse::<int32>(text);
+    let method_turbofish = items.map::<int64>(convert);
+    let generic_call = core::size_of<geo::point>();
+    let static_call = std::vector<int32>::new();
+    let primitive_path = int32::maximum;
+    let this_path = This::capacity;
+    let comparison_not_generics = f(a < b, c > d);
+    let generic_in_arguments = f(a<b, c>(d));
+    let expanded = forward(arguments...);
+}
+
+fun initializers() {
+    let empty: geo::vec2 = {};
+    let fields: geo::vec2 = { .x = 1.0, .y = 2.0, };
+    let typed = geo::vec2 { .x = 1.0 };
+    let positional: std::string = { "player" };
+    let typed_positional = std::string { "player", 2 };
+    let variant_argument: wrapper = { .some(1) };
+    let shorthand: color = .red;
+    let constructed: shape = .rect(1.0, 2.0);
+    let path_variant = shape::circle(2.0);
+    let array = [1, 2, 3,];
+    let repeated = [0; 16];
+    let empty_array: [int32] = [];
+    let nested = { .inner = { .x = 1 }, .list = [{}, {}] };
+    let format = std::print("{} took {} damage", [{name}, {amount}]);
+}
+
+fun control(x: int32, key: input::key, option: core::optional<int32>) -> int32 {
+    let sign = if x < 0 { -1; } else if x == 0 { 0; } else { 1; };
+    let name = match key {
+        .up, .w => "up";
+        .down => "down";
+        _ => "other";
+    };
+    let value = match option {
+        .some(v) => {
+            log(v);
+            v;
+        }
+        .none => return 0;
+    };
+    let fallback = if option is .some(v) { v; } else { break; };
+    return match move option {
+        .some(v) => v;
+        .none => core::panic("empty");
+    };
+}
+
+fun closures(values: std::vector<int32>, job: game::job) {
+    let square = fun(x: int32) -> int32 => x * x;
+    let classify = fun(n: int32) -> str {
+        if n < 0 {
+            return "negative";
+        }
+        return "non-negative";
+    };
+    let factor = 3;
+    let scaled = core::iter::map(values.iter(), fun[factor](v) => v * factor);
+    let total = 0;
+    core::iter::for_each(values.iter(), fun[&mut total](v) { total += v; });
+    jobs.submit(fun[move job, &factor, this]() { job.run(); });
+    names.sort_by(fun(a, b) => a.len() < b.len());
+    let ignored = fun(_, second: int32) => second;
+    let captures_nothing = fun[]() {};
+}
+
+fun satisfaction<T>(value: T) {
+    const_assert(T: core::holds_no_references);
+    const_assert((T: core::copyable) || T: core::hashable<.item = int32>);
+}

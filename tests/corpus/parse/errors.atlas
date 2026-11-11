@@ -1,0 +1,75 @@
+// One syntax error per function: each is reported once, and parsing goes on.
+
+fun missing_semicolon() {
+    let x = 1 //~ ERROR missing-semicolon
+    let y = 2;
+}
+
+fun branch_without_semicolon() -> int32 {
+    return if x < 0 { -1 } else { 1; }; //~ ERROR missing-semicolon
+}
+
+fun chained() {
+    let x = a < b < c; //~ ERROR chained-comparison
+}
+
+fun broken_expression() {
+    let x = ; //~ ERROR unexpected-token
+    let y = 2;
+}
+
+fun mutable_address(x: int32) {
+    take(&mut x); //~ ERROR mutable-address-of
+}
+
+fun statement_attribute() {
+    #[cfg(windows)] //~ ERROR attribute-on-statement
+    let x = 1;
+}
+
+fun float_pattern(x: float64) {
+    match x {
+        1.5 => one(); //~ ERROR float-pattern
+        _ => {}
+    }
+}
+
+fun stray_semicolon() {
+    if x {};  //~ WARNING redundant-semicolon
+}
+
+fun old_pointer(p: *const int32) {} //~ ERROR const-pointer
+
+fun double_reference(r: &&int32) {} //~ ERROR reference-to-reference
+
+struct labels_only {
+    public fun f() {} //~ ERROR member-visibility
+}
+
+struct old_destructor {
+    ~old_destructor() {} //~ ERROR tilde-destructor
+}
+
+struct celsius {
+    operator as<kelvin>(&this) -> kelvin; //~ ERROR operator-as
+    fun after(&this) {}
+}
+
+struct handlers {
+    release: fun(#[escapes] *mut uint8); //~ ERROR attribute-on-function-type
+}
+
+enum late_variant {
+    first;
+    fun f() {}
+    second; //~ ERROR variant-after-member
+}
+
+#![cfg(windows)] //~ ERROR misplaced-file-attribute
+fun after_file_attribute() {}
+
+//! Documents nothing: a blank line follows. //~ WARNING doc-comment-documents-nothing
+
+fun documented() {}
+
+} //~ ERROR unmatched-delimiter

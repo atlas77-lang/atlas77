@@ -1,0 +1,9 @@
+[package]
+name = "arena"
+
+[profile.release]
+overflow_checks = false
+
+# `geometry.atlas` calls C's `sqrtf`, which Linux keeps in libm.
+[c.linux]
+libs = ["m"]

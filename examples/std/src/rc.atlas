@@ -1,0 +1,40 @@
+//! A shared value with a reference count. A second handle is made explicitly with `copy`,
+//! since copying never runs user code on its own (SPECIFICATIONS.md §11.2).
+
+struct rc_block<T> {
+    count: uintsz;
+    value: T;
+}
+
+public struct rc<T> {
+    block: *mut std::rc_block<T>;
+
+  public:
+    fun new(value: T) -> std::rc<T> {
+        let block = std::memory::allocate<std::rc_block<T>>(1);
+        core::construct_at(block, { .count = 1, .value = value });
+        return { .block = block };
+    }
+
+    //! `p->field` through a `*mut` pointer is a mutable place, even under `&this` (§5.1).
+    fun copy(&this) -> std::rc<T> {
+        this.block->count += 1;
+        return { .block = this.block };
+    }
+
+    fun count(&this) -> uintsz {
+        return this.block->count;
+    }
+
+    operator deref(&this) -> &T {
+        return this.block->value;
+    }
+
+    fun destroy(&mut this) {
+        this.block->count -= 1;
+        if this.block->count == 0 {
+            core::destroy_at(this.block);
+            std::memory::release(this.block);
+        }
+    }
+}

@@ -1,0 +1,52 @@
+//! Two-dimensional geometry: a value type with operators (SPECIFICATIONS.md §8.5) and a call
+//! into C (§17).
+
+extern fun sqrtf(value: float32) -> float32;
+
+//! Trivially copyable: every field is (§11.3), so it is copied, never moved.
+public struct vec2 {
+  public:
+    x: float32 = 0.0;
+    y: float32 = 0.0;
+
+    fun length(&this) -> float32 {
+        return arena::sqrtf(this.x * this.x + this.y * this.y);
+    }
+
+    fun distance(&this, other: &arena::vec2) -> float32 {
+        return (this - other).length();
+    }
+
+    //! Operators take `&this` and their right operand as `&R` (§8.5).
+    operator add(&this, other: &arena::vec2) -> arena::vec2 {
+        return { .x = this.x + other.x, .y = this.y + other.y };
+    }
+
+    operator sub(&this, other: &arena::vec2) -> arena::vec2 {
+        return { .x = this.x - other.x, .y = this.y - other.y };
+    }
+
+    operator mul(&this, factor: &float32) -> arena::vec2 {
+        return { .x = this.x * factor, .y = this.y * factor };
+    }
+
+    //! `!=` comes from `equal` (§8.5).
+    operator equal(&this, other: &arena::vec2) -> bool {
+        return this.x == other.x && this.y == other.y;
+    }
+
+    fun format(&this, out: &mut core::formatter) {
+        core::format(out, "({}, {})", [{this.x}, {this.y}]);
+    }
+}
+
+public struct rectangle {
+  public:
+    origin: arena::vec2 = {};
+    size: arena::vec2 = { .x = 1.0, .y = 1.0 };
+
+    fun contains(&this, point: &arena::vec2) -> bool {
+        let end = this.origin + this.size;
+        return point.x >= this.origin.x && point.x < end.x && point.y >= this.origin.y && point.y < end.y;
+    }
+}

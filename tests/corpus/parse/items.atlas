@@ -1,0 +1,187 @@
+//! Every item kind of Appendix A.3, each in its usual forms. This block documents the file.
+
+#![cfg(all(windows, arch(x86_64)))]
+
+import std::vector;
+import long_library_name as lib;
+public import core::optional;
+
+//! A documented function with every kind of generic parameter.
+public fun forward<R, T: core::equatable<T> + core::hashable, const N: uintsz, Args...>(
+    f: fun(Args...) -> R,
+    #[escapes] handler: T,
+    _: [int32; N],
+    arguments: Args...,
+) -> R {
+    return f(arguments...);
+}
+
+private fun nothing() {}
+
+fun never() -> ! {
+    core::panic("never");
+}
+
+extern fun printf(format: *uint8, ...) -> int32;
+
+#[c_name("glfwCreateWindow")]
+extern "C" fun create_window(width: int32, height: int32, title: *uint8) -> *mut window;
+
+extern struct timespec {
+    tv_sec: int64;
+    tv_nsec: int64;
+}
+
+extern struct window {}
+
+extern global errno_value: int32;
+
+extern const max_path: int32;
+
+extern union clear_value {
+    color: [float32; 4];
+    depth: float32;
+}
+
+#[compiler(.trivially_copyable = false)]
+public struct buffer<T> {
+    const capacity: uintsz = 16;
+    type element = T;
+    const_assert(capacity > 0, "a buffer holds something");
+  public:
+    length: uintsz = 0;
+    fun is_empty(&this) -> bool {
+        return this.length == 0;
+    }
+    fun destroy(&mut this) {}
+    fun take(this) -> T;
+    fun new() -> This {
+        return {};
+    }
+    operator index(&this, position: uintsz) -> &T;
+    operator equal(&this, other: &This) -> bool {
+        return this.length == other.length;
+    }
+    operator mul(&this, factor: &float32) -> This;
+    operator mul(&this, other: &This) -> This;
+    operator<U: core::addable<U, U>> add(&this, other: &U) -> This;
+  private:
+    //! The storage.
+    data: *mut T = null;
+}
+
+public enum color: int32 {
+    red;
+    green;
+    blue = 10;
+}
+
+public enum shape {
+    circle(float32);
+    rect(float32, float32,);
+    #[default_variant]
+    empty;
+  public:
+    fun area(&this) -> float32 {
+        return match this {
+            .circle(r) => 3.14159 * r * r;
+            .rect(w, h) => w * h;
+            .empty => 0.0;
+        };
+    }
+}
+
+public enum nothing_at_all {}
+
+public concept iterable<T> {
+    type iterator = _: core::iterator<T>;
+    type refusal;
+    fun iter(&this) -> This::iterator;
+}
+
+public concept comparable<R>: core::equatable<R> + core::hashable {
+    operator compare(&this, other: &R) -> int32;
+    fun new() -> This;
+    fun into_iter(this) -> _: core::iterator<R>;
+}
+
+#[lang("trivially_copyable")]
+public concept trivially_copyable;
+
+const limit: uintsz = 64;
+
+global frame_count: uint64 = 0;
+
+global settings: app::settings = {};
+
+public type handle = uint64;
+
+public type pair_of<T> = geo::pair<T, T>;
+
+namespace geo::shapes {
+    struct point {
+        x: float32 = 0.0;
+        y: float32 = 0.0;
+    }
+
+    namespace inner {
+        fun f() {}
+    }
+}
+
+const_assert(geo::point: core::hashable);
+
+const_assert(int32: core::hashable && !(geo::point: core::copyable), "a message");
+
+const_assert(core::size_of<header>() == 16);
+
+primitive int32 {
+  public:
+    const minimum: int32 = -2147483648;
+    #[intrinsic]
+    fun wrapping_add(this, other: int32) -> int32;
+}
+
+primitive<T> [T] {
+  public:
+    #[intrinsic]
+    fun len(&this) -> uintsz;
+}
+
+primitive<T, const N: uintsz> [T; N] {
+  public:
+    fun len(&this) -> uintsz {
+        return N;
+    }
+}
+
+#[intrinsic]
+public fun size_of<T>() -> uintsz;
+
+public struct function<R, Args...> {
+    data: *mut uint8;
+    invoke: fun(*mut uint8, Args...) -> R;
+    release: fun(*mut uint8);
+  public:
+    fun call(&mut this, arguments: Args...) -> R {
+        return (this.invoke)(this.data, arguments...);
+    }
+}
+
+public struct ring<T, const N: uintsz> {
+    const_assert(N > 0);
+    items: [T; N];
+    fun grow(&this) -> ring<T, limit * 2>;
+    fun shrink(&this) -> ring<T, (limit > 1)>;
+}
+
+#[align(16)]
+struct light_block {
+    #[align(16)]
+    position: [float32; 3];
+    intensity: float32;
+    #[align(16)]
+    color: [float32; 3];
+}
+
+fun nested_generics(values: std::vector<std::vector<int32>>, more: map<str, vector<vector<int32>>>) {}

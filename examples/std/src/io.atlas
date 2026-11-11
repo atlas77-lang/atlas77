@@ -1,0 +1,16 @@
+//! Printing to standard output, through `core::format` (SPECIFICATIONS.md §16.3).
+
+//! `std::print("{} took {} damage\n", [{name}, {amount}])`.
+public fun print(text: str, arguments: [core::format_argument]) {
+    let out = core::formatter::new(null, std::write_standard_output);
+    core::format(out, text, arguments);
+}
+
+public fun print_line(text: str) {
+    std::sys::write_all(1, text);
+    std::sys::write_all(1, "\n");
+}
+
+fun write_standard_output(sink: *mut uint8, text: str) {
+    std::sys::write_all(1, text);
+}

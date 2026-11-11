@@ -1,0 +1,66 @@
+//! Errors as values (SPECIFICATIONS.md §13.2): one enum per area, propagated with `?`.
+
+public enum game_error: uint8 {
+    missing_key;
+    malformed_number;
+    missing_entity;
+
+  public:
+    //! `main` prints its error through this member (§3.2.3).
+    fun format(&this, out: &mut core::formatter) {
+        let text = match this {
+            .missing_key => "a setting is missing";
+            .malformed_number => "a setting is not a number";
+            .missing_entity => "no entity has that name";
+        };
+        out.write(text);
+    }
+}
+
+public struct settings {
+  public:
+    width: uint32 = 80;
+    height: uint32 = 24;
+}
+
+//! `width=40;height=20`. Every key is required; `?` returns the first error (§5.14).
+public fun parse_settings(text: str) -> core::expected<arena::settings, arena::game_error> {
+    let width = arena::read_setting(text, "width")?;
+    let height = arena::read_setting(text, "height")?;
+    return .ok({ .width = width, .height = height });
+}
+
+//! A variant shorthand needs an expected type (§5.8, rule 8), which `ok_or`'s argument does not
+//! have while `E` is being deduced: the variant is named through its enum.
+fun read_setting(text: str, key: str) -> core::expected<uint32, arena::game_error> {
+    let start = arena::find(text, key).ok_or(arena::game_error::missing_key)?;
+    return arena::parse_number(text, start + key.len() + 1);
+}
+
+fun parse_number(text: str, start: uintsz) -> core::expected<uint32, arena::game_error> {
+    let position = start;
+    let value: uint32 = 0;
+    while position < text.len() && text[position] != ';' as uint8 {
+        let digit = text[position];
+        if digit < '0' as uint8 || digit > '9' as uint8 {
+            return .error(.malformed_number);
+        }
+        value = value * 10 + (digit - '0' as uint8) as uint32;
+        position += 1;
+    }
+    if position == start {
+        return .error(.malformed_number);
+    }
+    return .ok(value);
+}
+
+fun find(text: str, needle: str) -> core::optional<uintsz> {
+    let position: uintsz = 0;
+    while position + needle.len() <= text.len() {
+        if text.slice(position, position + needle.len()) == needle {
+            return .some(position);
+        }
+        position += 1;
+    }
+    return .none;
+}

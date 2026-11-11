@@ -1,0 +1,87 @@
+//! Ownership (SPECIFICATIONS.md §11): values moved into containers, references handed out
+//! of them, an early `delete`, and closures stored beyond a call.
+
+//! Trivially copyable payloads, so publishing one event to several handlers copies it.
+public enum event {
+    hit(int32);
+    died(uint32);
+}
+
+public struct world {
+    entities: std::vector<arena::entity> = {};
+
+  public:
+    //! An entity owns its name, so it is not trivially copyable: passing it moves it (§11.2).
+    fun spawn(&mut this, entity: arena::entity) {
+        this.entities.push(entity);
+    }
+
+    //! The result is derived from `this` (§11.7.2): using it after the world is gone is an
+    //! error.
+    fun find(&this, name: str) -> core::optional<&arena::entity> {
+        for entity in this.entities.iter() {
+            if entity.name.as_str() == name {
+                return .some(entity);
+            }
+        }
+        return .none;
+    }
+
+    fun attack(&mut this, name: str, amount: int32) -> core::expected<int32, arena::game_error> {
+        let index = this.index_of(name).ok_or(arena::game_error::missing_entity)?;
+        let target: &mut arena::entity = this.entities[index];      // `index_mut` (§5.11)
+        return .ok(target.take_damage(amount));
+    }
+
+    //! Keeps the living; the dead are destroyed at the end of their arm.
+    fun remove_dead(&mut this) {
+        let survivors: std::vector<arena::entity> = {};
+        loop {
+            let next = this.entities.pop();
+            match move next {
+                .some(entity) => {
+                    if entity.is_alive() {
+                        survivors.push(entity);
+                    }
+                }
+                .none => break;
+            }
+        }
+        this.entities = survivors;
+    }
+
+    //! `delete` ends a lifetime before the end of the block (§6.8).
+    fun reset(&mut this) {
+        let removed = core::mem::replace(this.entities, {});
+        std::print("{} entities removed\n", [{removed.len()}]);
+        delete removed;
+        std::print_line("the arena is empty");
+    }
+
+  private:
+    fun index_of(&this, name: str) -> core::optional<uintsz> {
+        for index in core::range::new(0, this.entities.len()) {
+            if this.entities[index].name.as_str() == name {
+                return .some(index);
+            }
+        }
+        return .none;
+    }
+}
+
+public struct event_bus {
+    handlers: std::vector<std::function<unit, arena::event>> = {};
+
+  public:
+    //! The handler outlives the call, so the parameter is `#[escapes]` (§11.8): a closure that
+    //! captures a local by reference gets a warning at the call.
+    fun on<F: core::mutable_callable<fun(arena::event)>>(&mut this, #[escapes] handler: F) {
+        this.handlers.push(std::function<unit, arena::event>::new(handler));
+    }
+
+    fun publish(&mut this, event: arena::event) {
+        for index in core::range::new(0, this.handlers.len()) {
+            this.handlers[index].call(event);
+        }
+    }
+}

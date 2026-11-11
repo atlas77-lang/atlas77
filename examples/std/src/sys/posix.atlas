@@ -1,0 +1,20 @@
+//! System calls on Unix. The whole file exists only for targets where `unix` holds
+//! (SPECIFICATIONS.md §2.6); `windows.atlas` declares the same `std::sys::write_all` for Windows.
+
+#![cfg(unix)]
+
+namespace sys {
+    extern fun write(descriptor: int32, buffer: *uint8, count: uintsz) -> intsz;
+
+    //! Writes all of `text`, retrying after partial writes.
+    public fun write_all(descriptor: int32, text: str) {
+        let written: uintsz = 0;
+        while written < text.len() {
+            let result = std::sys::write(descriptor, text.as_ptr() + written, text.len() - written);
+            if result <= 0 {
+                core::panic("write failed");
+            }
+            written += result as uintsz;
+        }
+    }
+}

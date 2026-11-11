@@ -1,0 +1,36 @@
+//! A small arena game, the sample program of the V2 examples. Items declared in this file are
+//! visible only here (SPECIFICATIONS.md §2.1); the rest of the library is in the other files.
+
+//! An error from `main` is printed through its `format` member, and the exit status is 1
+//! (§3.2.3).
+fun main() -> core::expected<unit, arena::game_error> {
+    let settings = arena::parse_settings("width=40;height=20")?;
+    let world: arena::world = {};
+    world.spawn(arena::entity::new("player", { .x = 1.0, .y = 1.0 }, .player));
+    world.spawn(arena::entity::new("slime", { .x = 5.0, .y = 3.0 }, .monster(12)));
+    world.spawn(arena::entity::new("potion", { .x = 2.0, .y = 8.0 }, .pickup(.healing(25))));
+
+    // `settings` is trivially copyable: the closure gets its own copy (§10.2).
+    let events: arena::event_bus = {};
+    events.on(fun[settings](event: arena::event) {
+        if event is .hit(amount) && amount > settings.width as int32 {
+            std::print_line("a heavy blow");
+        }
+    });
+
+    let hits: uint32 = 0;
+    for turn in core::range::new(0, 3) {
+        let damage = world.attack("slime", 5)?;
+        hits += 1;
+        events.publish(.hit(damage));
+        std::print("turn {}: the slime took {} damage\n", [{turn}, {damage}]);
+    }
+    world.remove_dead();
+
+    match world.find("player") {
+        .some(player) => std::print("{} after {} hits\n", [{player}, {hits}]);
+        .none => return .error(.missing_entity);
+    }
+    arena::print_platform();
+    return .ok(());
+}

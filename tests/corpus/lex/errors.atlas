@@ -1,0 +1,30 @@
+// Lexical errors (§1): each is reported once, and lexing goes on.
+
+fun literals() {
+    let a = 1__000; //~ ERROR misplaced-digit-separator
+    let b = 0x; //~ ERROR missing-digits
+    let c = 0b102; //~ ERROR invalid-digit
+    let d = 0XFF; //~ ERROR uppercase-literal-prefix
+    let e = 12px; //~ ERROR invalid-literal-suffix
+    let f = 18446744073709551616; //~ ERROR integer-too-large
+    let g = 1.5u; //~ ERROR invalid-literal-suffix
+    let h = ''; //~ ERROR empty-char
+    let i = 'ab'; //~ ERROR char-too-long
+    let j = '\q'; //~ ERROR unknown-escape
+    let k = "C:\path"; //~ WARNING unknown-escape
+    let l = "\x80"; //~ ERROR malformed-escape
+    let m = "\u{D800}"; //~ ERROR malformed-escape
+}
+
+fun reserved() {
+    let class = 1; //~ ERROR reserved-keyword
+    let range = a..b; //~ ERROR reserved-token
+    let compared = x<-1; //~ ERROR reserved-token
+    let at = @; //~ ERROR invalid-character
+}
+
+fun identifiers() {
+    let température = 1; //~ ERROR non-ascii-identifier
+    let size = 12µs; //~ ERROR invalid-literal-suffix
+    let text = "température, 長さ"; // literals and comments accept any character: 長さ
+}

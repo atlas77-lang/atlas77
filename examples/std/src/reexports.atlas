@@ -1,0 +1,12 @@
+//! `std` re-exports `core`'s public names (SPECIFICATIONS.md §16.1, rule 4), so
+//! `std::optional<int32>` and `core::optional<int32>` are one type. A sample of them:
+
+public import core::optional;
+public import core::expected;
+public import core::range;
+public import core::panic;
+public import core::assert;
+public import core::iterator;
+public import core::iterable;
+public import core::formattable;
+public import core::format_argument;

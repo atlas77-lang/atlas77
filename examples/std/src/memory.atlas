@@ -1,0 +1,29 @@
+//! Allocation through C's `malloc` family. `std` calls it directly; a global allocator is a
+//! later addition (SPECIFICATIONS.md Part II).
+
+namespace sys {
+    extern fun realloc(pointer: *mut uint8, size: uintsz) -> *mut uint8;
+    extern fun free(pointer: *mut uint8);
+}
+
+namespace memory {
+    //! Room for `count` values of `T`, uninitialized. Panics when the allocation fails (§13.3).
+    public fun allocate<T>(count: uintsz) -> *mut T {
+        return std::memory::reallocate<T>(null, count);
+    }
+
+    //! Moves the allocation to room for `count` values; the first values keep their bytes.
+    public fun reallocate<T>(pointer: *mut T, count: uintsz) -> *mut T {
+        let size = core::size_of<T>() * count;          // an overflow panics (§14.1)
+        let result = std::sys::realloc(pointer as *mut uint8, size);
+        if result == null && size != 0 {
+            core::panic("allocation of {} bytes failed", [{size}]);
+        }
+        return result as *mut T;
+    }
+
+    //! Frees memory without destroying what it holds: `core::destroy_at` does that first.
+    public fun release<T>(pointer: *mut T) {
+        std::sys::free(pointer as *mut uint8);
+    }
+}

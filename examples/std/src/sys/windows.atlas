@@ -1,0 +1,21 @@
+//! System calls on Windows, through the C runtime. Same interface as `posix.atlas`.
+
+#![cfg(windows)]
+
+namespace sys {
+    #[c_name("_write")]
+    extern fun write(descriptor: int32, buffer: *uint8, count: uint32) -> int32;
+
+    public fun write_all(descriptor: int32, text: str) {
+        let written: uintsz = 0;
+        while written < text.len() {
+            let remaining = text.len() - written;
+            let count = if remaining > 0x7FFF_FFFF { 0x7FFF_FFFFu; } else { remaining as uint32; };
+            let result = std::sys::write(descriptor, text.as_ptr() + written, count);
+            if result <= 0 {
+                core::panic("write failed");
+            }
+            written += result as uintsz;
+        }
+    }
+}

@@ -1,0 +1,89 @@
+//! `core::optional` and `core::expected` (SPECIFICATIONS.md §13.2, §16.4): ordinary enums with
+//! positional payloads. `?` is built into the compiler for these two types only (§5.14).
+
+#[lang("optional")]
+public enum optional<T> {
+    #[default_variant]
+    none;
+    some(T);
+
+  public:
+    fun is_some(&this) -> bool { return this is .some(_); }
+    fun is_none(&this) -> bool { return this is .none; }
+
+    //! `match move this`: the scrutinee is consumed, so the binding is the value itself, not a
+    //! reference into `this` (§7.3, rule 3).
+    fun value(this) -> T {
+        return match move this {
+            .some(v) => v;
+            .none => core::panic("called value() on an empty value");    // `!` converts to `T`
+        };
+    }
+
+    fun value_or(this, fallback: T) -> T {
+        return match move this {
+            .some(v) => v;
+            .none => fallback;
+        };
+    }
+
+    fun ok_or<E>(this, error: E) -> core::expected<T, E> {
+        return match move this {
+            .some(v) => .ok(v);
+            .none => .error(error);
+        };
+    }
+
+    //! `U` appears only in the constraint: it is read from the closure's signature (§8.7.4).
+    fun map<U, F: core::consuming_callable<fun(T) -> U>>(this, f: F) -> core::optional<U> {
+        return match move this {
+            .some(v) => .some(f(v));
+            .none => .none;
+        };
+    }
+}
+
+#[lang("expected")]
+public enum expected<T, E> {
+    ok(T);
+    error(E);
+
+  public:
+    fun is_ok(&this) -> bool { return this is .ok(_); }
+
+    fun value(this) -> T {
+        return match move this {
+            .ok(v) => v;
+            .error(_) => core::panic("called value() on an error");
+        };
+    }
+
+    fun error(this) -> E {
+        return match move this {
+            .ok(_) => core::panic("called error() on a value");
+            .error(e) => e;
+        };
+    }
+
+    fun value_or(this, fallback: T) -> T {
+        return match move this {
+            .ok(v) => v;
+            .error(_) => fallback;
+        };
+    }
+
+    fun map<U, F: core::consuming_callable<fun(T) -> U>>(this, f: F) -> core::expected<U, E> {
+        return match move this {
+            .ok(v) => .ok(f(v));
+            .error(e) => .error(e);
+        };
+    }
+
+    //! The explicit conversion `?` never inserts by itself (§5.14, rule 3).
+    fun map_error<G, F: core::consuming_callable<fun(E) -> G>>(this, f: F) -> core::expected<T, G> {
+        return match move this {
+            .ok(v) => .ok(v);
+            .error(e) => .error(f(e));
+        };
+    }
+}

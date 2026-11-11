@@ -1,0 +1,122 @@
+//! Part of `core`: the common concepts, formatting and hashing (SPECIFICATIONS.md §16.3).
+//! Formatting and hashing write through a data pointer and a function value, so neither needs
+//! `dyn` or a generic requirement on the sink.
+
+// ---------------------------------------------------------------- common concepts (§16.3)
+
+public concept copyable {
+    fun copy(&this) -> This;
+}
+
+public concept equatable<R> {
+    operator equal(&this, other: &R) -> bool;
+}
+
+//! `compare` returns a negative number, zero or a positive number. `<`, `<=`, `>` and `>=`
+//! come from it, as `!=` comes from `equal` (§8.5).
+public concept comparable<R>: core::equatable<R> {
+    operator compare(&this, other: &R) -> int32;
+}
+
+public concept addable<R, O> {
+    operator add(&this, other: &R) -> O;
+}
+
+public concept hashable {
+    fun hash(&this, state: &mut core::hasher);
+}
+
+#[lang("formattable")]
+public concept formattable {
+    fun format(&this, out: &mut core::formatter);
+}
+
+// ---------------------------------------------------------------- formatting
+
+//! Writes text to a sink chosen by whoever creates it: a buffer, a string, a file.
+public struct formatter {
+    sink: *mut uint8;
+    write_text: fun(*mut uint8, str);
+
+  public:
+    fun new(sink: *mut uint8, write_text: fun(*mut uint8, str)) -> core::formatter {
+        return { .sink = sink, .write_text = write_text };
+    }
+
+    fun write(&mut this, text: str) {
+        (this.write_text)(this.sink, text);       // a function value held in a field (§5.9)
+    }
+}
+
+//! One value to format, its type erased: its address and a thunk instantiated for its type.
+//! It refers to the value, so it lives only as long as the call it is passed to.
+public struct format_argument {
+    value: *uint8;
+    write: fun(*uint8, &mut core::formatter);
+
+  public:
+    //! `[{name}, {amount}]` builds each argument through this constructor (§5.8).
+    fun new<T: core::formattable>(value: &T) -> core::format_argument {
+        return {
+            .value = &value as *uint8,
+            .write = core::format_argument::write_value<T>,
+        };
+    }
+
+    fun format(&this, out: &mut core::formatter) {
+        (this.write)(this.value, out);
+    }
+
+    //! The thunk: turns the erased address back into a `&T`.
+    fun write_value<T: core::formattable>(value: *uint8, out: &mut core::formatter) {
+        let typed: &T = value as *T as &T;
+        typed.format(out);
+    }
+}
+
+//! Writes `text`, each `{}` replaced by the next argument; `{{` and `}}` are single braces.
+public fun format(out: &mut core::formatter, text: str, arguments: [core::format_argument]) {
+    let next: uintsz = 0;
+    let start: uintsz = 0;
+    let position: uintsz = 0;
+    while position < text.len() {
+        let byte = text[position];
+        if byte == '{' as uint8 && position + 1 < text.len() && text[position + 1] == '}' as uint8 {
+            out.write(text.slice(start, position));
+            if next < arguments.len() {
+                arguments[next].format(out);
+                next += 1;
+            } else {
+                out.write("{}");                         // no argument left: written as it is
+            }
+            position += 2;
+            start = position;
+            continue;
+        }
+        if (byte == '{' as uint8 || byte == '}' as uint8) && position + 1 < text.len() && text[position + 1] == byte {
+            out.write(text.slice(start, position + 1));
+            position += 2;
+            start = position;
+            continue;
+        }
+        position += 1;
+    }
+    out.write(text.slice(start, text.len()));
+}
+
+// ---------------------------------------------------------------- hashing
+
+//! Receives bytes; the hash function itself is `std`'s (§16.3, rule 5).
+public struct hasher {
+    state: *mut uint8;
+    write_bytes: fun(*mut uint8, [uint8]);
+
+  public:
+    fun new(state: *mut uint8, write_bytes: fun(*mut uint8, [uint8])) -> core::hasher {
+        return { .state = state, .write_bytes = write_bytes };
+    }
+
+    fun write(&mut this, bytes: [uint8]) {
+        (this.write_bytes)(this.state, bytes);
+    }
+}

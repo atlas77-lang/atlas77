@@ -1,0 +1,50 @@
+//! Entities: an enum with payloads (SPECIFICATIONS.md §3.5), matched with `match` and `is`.
+
+public enum item {
+    healing(int32);
+    key;
+}
+
+public enum kind {
+    player;
+    monster(uint32);
+    pickup(arena::item);
+}
+
+public struct entity {
+  public:
+    name: std::string;
+    position: arena::vec2 = {};
+    health: int32 = 100;
+    kind: arena::kind = .player;
+
+    //! `name` converts to a `std::string` through its `new` (§5.8); every field not named
+    //! takes its default.
+    fun new(name: str, position: arena::vec2, kind: arena::kind) -> arena::entity {
+        return { .name = { name }, .position = position, .kind = kind };
+    }
+
+    fun is_alive(&this) -> bool {
+        return this.health > 0;
+    }
+
+    fun is_monster(&this) -> bool {
+        return this.kind is .monster(_);
+    }
+
+    //! Returns the damage actually taken. Armor is the monster's level, so a strong hit is
+    //! reduced and a weak one may do nothing.
+    fun take_damage(&mut this, amount: int32) -> int32 {
+        let armor = match this.kind {
+            .monster(level) => level as int32 / 4;
+            .player, .pickup(_) => 0;
+        };
+        let taken = if amount > armor { amount - armor; } else { 0; };
+        this.health -= taken;
+        return taken;
+    }
+
+    fun format(&this, out: &mut core::formatter) {
+        core::format(out, "{} at {} with {} health", [{this.name}, {this.position}, {this.health}]);
+    }
+}

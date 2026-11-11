@@ -1,0 +1,158 @@
+//! Part of `core`: members of the types that have no declaration of their own, in primitive
+//! blocks (SPECIFICATIONS.md §3.14). Only `core` may write one.
+
+// ---------------------------------------------------------------- integers
+
+//! One block per integer type; `int32` stands for all of them here.
+primitive int32 {
+  public:
+    const minimum: int32 = -2147483648;
+    const maximum: int32 = 2147483647;
+
+    #[intrinsic]
+    fun wrapping_add(this, other: int32) -> int32;
+
+    //! The checked form of `+`, for input that may legitimately overflow (§13.1).
+    fun checked_add(this, other: int32) -> core::optional<int32> {
+        if other > 0 && this > int32::maximum - other { return .none; }
+        if other < 0 && this < int32::minimum - other { return .none; }
+        return .some(this + other);
+    }
+
+    fun copy(&this) -> int32 {
+        return this;
+    }
+
+    //! Integers feed their bytes in little-endian order (§16.3, rule 5).
+    fun hash(&this, state: &mut core::hasher) {
+        let bytes: [uint8; 4] = [
+            this as uint8,
+            (this >> 8) as uint8,
+            (this >> 16) as uint8,
+            (this >> 24) as uint8,
+        ];
+        state.write(bytes);
+    }
+
+    //! Decimal, with a leading `-` for negative values (§16.3, rule 4).
+    fun format(&this, out: &mut core::formatter) {
+        let digits: [uint8; 11] = [0; 11];
+        let position: uintsz = 11;
+        let magnitude = if this < 0 { (this as int64) * -1; } else { this as int64; };
+        loop {
+            position -= 1;
+            digits[position] = (magnitude % 10) as uint8 + '0' as uint8;
+            magnitude /= 10;
+            if magnitude == 0 { break; }
+        }
+        if this < 0 { out.write("-"); }
+        out.write(str::from_utf8_unchecked(digits.slice(position, 11)));
+    }
+}
+
+primitive char {
+  public:
+    const minimum: char = '\0';
+    const maximum: char = '\u{10FFFF}';
+
+    //! `.none` for surrogates and values above 10FFFF (§16.5). Only `uint8` converts to
+    //! `char` with `as`, so the checked value goes through an intrinsic.
+    fun from_code_point(value: uint32) -> core::optional<char> {
+        if value > 0x10FFFF || (value >= 0xD800 && value <= 0xDFFF) { return .none; }
+        return .some(char::from_code_point_unchecked(value));
+    }
+
+    #[intrinsic]
+    fun from_code_point_unchecked(value: uint32) -> char;
+}
+
+// ---------------------------------------------------------------- slices and arrays (§12.5)
+
+primitive<T> [T] {
+  public:
+    type iterator = core::slice_iterator<T>;
+
+    #[intrinsic]
+    fun len(&this) -> uintsz;
+
+    #[intrinsic]
+    fun as_ptr(&this) -> *T;
+
+    //! The sub-slice from `start` to `end` excluded; panics when out of bounds.
+    fun slice(&this, start: uintsz, end: uintsz) -> [T] {
+        core::assert(start <= end && end <= this.len(), "slice out of bounds");
+        return core::slice::from_raw_parts(this.as_ptr() + start, end - start);
+    }
+
+    fun iter(&this) -> core::slice_iterator<T> {
+        return core::slice_iterator::new(this);
+    }
+}
+
+//! A method call never converts its receiver (§5.7.2, rule 2), so an array declares the
+//! slice members it offers, through the implicit conversion of an annotated `let`.
+primitive<T, const N: uintsz> [T; N] {
+  public:
+    fun len(&this) -> uintsz {
+        return N;
+    }
+
+    fun slice(&this, start: uintsz, end: uintsz) -> [T] {
+        let all: [T] = this;
+        return all.slice(start, end);
+    }
+}
+
+// ---------------------------------------------------------------- text (§4.3)
+
+primitive str {
+  public:
+    #[intrinsic]
+    fun len(&this) -> uintsz;
+
+    #[intrinsic]
+    fun as_ptr(&this) -> *uint8;
+
+    #[intrinsic]
+    fun slice(&this, start: uintsz, end: uintsz) -> str;
+
+    //! Unchecked (§14.8): the bytes must be valid UTF-8.
+    #[intrinsic]
+    fun from_utf8_unchecked(bytes: [uint8]) -> str;
+
+    //! A checked view of bytes as text (§17.3): `.none` unless they are valid UTF-8.
+    fun from_utf8(bytes: [uint8]) -> core::optional<str> {
+        if !core::str_valid_utf8(bytes) { return .none; }
+        return .some(str::from_utf8_unchecked(bytes));
+    }
+
+    fun format(&this, out: &mut core::formatter) {
+        out.write(this);
+    }
+}
+
+//! Whether bytes are UTF-8: lead bytes announce one to four bytes, each continuation byte is
+//! `10xxxxxx`, and overlong forms, surrogates and values above 10FFFF are refused.
+fun str_valid_utf8(bytes: [uint8]) -> bool {
+    let position: uintsz = 0;
+    while position < bytes.len() {
+        let length = core::utf8_sequence_length(bytes[position]);
+        if length == 0 || position + length > bytes.len() { return false; }
+        for offset in core::range::new(1, length) {
+            // Parenthesized: `&` binds looser than `!=`, as in C (§5.4, rule 3).
+            if (bytes[position + offset] & 0xC0) != 0x80 { return false; }
+        }
+        position += length;
+    }
+    return true;
+}
+
+fun utf8_sequence_length(lead: uint8) -> uintsz {
+    return match lead >> 4 {
+        0, 1, 2, 3, 4, 5, 6, 7 => 1;
+        12, 13 => 2;
+        14 => 3;
+        15 => 4;
+        _ => 0;
+    };
+}

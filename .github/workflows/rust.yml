@@ -3,21 +3,23 @@ name: Rust
 on:
   push:
     branches: [ "main" ]
-# Let's add the v0.6.x & dev branches
   pull_request:
-    branches: [ "main", "v0.6.x", "dev", "v0.7.x" ]
-
-# env:
-#  CARGO_TERM_COLOR: always
+    branches: [ "main" ]
 
 jobs:
   build:
-
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+    runs-on: ${{ matrix.os }}
 
     steps:
-    - uses: actions/checkout@v3
-    - name: Build
-      run: cargo build --verbose
-    - name: Run tests
-      run: cargo test --verbose
+    - uses: actions/checkout@v4
+    - name: Format
+      run: cargo fmt --check
+    # Clippy also reports every rustc warning; `-D warnings` makes them errors here rather than
+    # through RUSTFLAGS, which would replace the stack size set in .cargo/config.toml.
+    - name: Lint
+      run: cargo clippy --all-targets -- -D warnings
+    - name: Test
+      run: cargo test

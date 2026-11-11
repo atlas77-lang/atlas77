@@ -1,0 +1,102 @@
+// Every statement form of Appendix A.6, and the patterns of §7.1.
+
+fun statements(queue: jobs::queue, items: std::vector<int32>, p: *mut int32) {
+    let count = 0;
+    let ratio: float32 = 0.5;
+    let buffer: std::vector<uint8>;
+    let _ = make_report();
+    const limit: uintsz = 64;
+    const_assert(limit > 0);
+    count = 1;
+    count += 2;
+    count -= 1;
+    count *= 3;
+    count /= 2;
+    count %= 5;
+    count &= 7;
+    count |= 8;
+    count ^= 1;
+    count <<= 2;
+    count >>= 1;
+    *p = 4;
+    items[0] = 1;
+    this_is_a_call();
+    while count < 10 {
+        count += 1;
+    }
+    while queue.pop() is .some(job) {
+        job.run();
+    }
+    loop {
+        if count == 0 {
+            break;
+        }
+        count -= 1;
+        continue;
+    }
+    for item in items {
+        log(item);
+    }
+    for _ in core::range::new(0, 10) {}
+    delete buffer;
+    {
+        let shadowed = 1;
+    }
+    if count == limit {
+        return;
+    }
+    if count == limit {
+        reset();
+    } else {
+        grow();
+    }
+    match count {
+        0 => zero();
+        _ => {}
+    }
+}
+
+fun conditions(a: geo::vec2, b: geo::vec2) {
+    // §5.8, rule 3: `{` after a path in a condition opens the block.
+    if a == b {
+        return;
+    }
+    if a == (geo::vec2 { .x = 1.0 }) {}
+    while a != b {}
+    for item in items {}
+    match a {
+        _ => {}
+    }
+}
+
+fun patterns(command: game::command, value: int32, text: str, letter: char, flag: bool) {
+    match command {
+        .quit => stop();
+        .move_to(x, y) => walk(x, y);
+        .rename(&mut name) => name.clear();
+        .north, .south => turn();
+        .resize(_, height,) => height;
+        game::command::jump => jump();
+        game::command::teleport(destination) => go(destination);
+        other => ignore(other);
+    }
+    match value {
+        0 => zero();
+        -128 => minimum();
+        limits::maximum => maximum();
+        int32::minimum => minimum();
+        _ => {}
+    }
+    match text {
+        "yes" => accept();
+        _ => refuse();
+    }
+    match letter {
+        'a', '\u{1F600}' => vowel();
+        _ => {}
+    }
+    match flag {
+        true => on();
+        false => off();
+    }
+}

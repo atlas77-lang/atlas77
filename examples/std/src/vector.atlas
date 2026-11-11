@@ -1,0 +1,94 @@
+//! A growable array. Iterating borrows (`iterable<&T>`), `iter_mut` borrows mutably, and
+//! `into_iter` consumes (SPECIFICATIONS.md §12.1, rule 2).
+
+public struct vector<T> {
+    items: *mut T = null;
+    length: uintsz = 0;
+    capacity: uintsz = 0;
+
+  public:
+    type iterator = core::slice_iterator<T>;
+
+    fun new() -> std::vector<T> {
+        return {};
+    }
+
+    fun len(&this) -> uintsz {
+        return this.length;
+    }
+
+    fun is_empty(&this) -> bool {
+        return this.length == 0;
+    }
+
+    fun push(&mut this, value: T) {
+        if this.length == this.capacity {
+            this.grow();
+        }
+        core::construct_at(this.items + this.length, value);
+        this.length += 1;
+    }
+
+    fun pop(&mut this) -> core::optional<T> {
+        if this.length == 0 {
+            return .none;
+        }
+        this.length -= 1;
+        return .some(core::ptr::read(this.items + this.length));
+    }
+
+    //! The checked form of `v[i]` (§13.1).
+    fun get(&this, index: uintsz) -> core::optional<&T> {
+        if index >= this.length {
+            return .none;
+        }
+        return .some(this.items[index]);
+    }
+
+    operator index(&this, index: uintsz) -> &T {
+        this.check(index);
+        return this.items[index];
+    }
+
+    operator index_mut(&mut this, index: uintsz) -> &mut T {
+        this.check(index);
+        return this.items[index];
+    }
+
+    fun as_slice(&this) -> [T] {
+        return core::slice::from_raw_parts(this.items, this.length);
+    }
+
+    fun iter(&this) -> core::slice_iterator<T> {
+        return this.as_slice().iter();
+    }
+
+    //! Requires `T` to have `copy`, checked when `copy` is instantiated (§9.6).
+    fun copy(&this) -> std::vector<T> {
+        let result: std::vector<T> = {};
+        for item in this.iter() {
+            result.push(item.copy());
+        }
+        return result;
+    }
+
+    fun destroy(&mut this) {
+        for index in core::range::new(0, this.length) {
+            core::destroy_at(this.items + index);
+        }
+        std::memory::release(this.items);
+    }
+
+  private:
+    fun check(&this, index: uintsz) {
+        if index >= this.length {
+            core::panic("index {} out of range for length {}", [{index}, {this.length}]);
+        }
+    }
+
+    fun grow(&mut this) {
+        let capacity = if this.capacity == 0 { 4; } else { this.capacity * 2; };
+        this.items = std::memory::reallocate(this.items, capacity);
+        this.capacity = capacity;
+    }
+}
